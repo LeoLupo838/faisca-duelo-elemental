@@ -56,8 +56,8 @@ function permitted(before,after,path,auth,now,action){
  }
  return allowed&&childrenValid(rule,path)
 }
-function simulation(){
- let tree={},id=0,now=1700000000000
+function simulation(initial={}){
+ let tree=structuredClone(initial),id=0,now=1700000000000
  const ids=new Set()
  const events=[]
  function access(uid,path,body,provider='anonymous'){

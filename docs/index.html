@@ -1,6 +1,6 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Faísca • Duelo elemental</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <header><strong>ϟ FAÍSCA</strong><nav><button onclick="ranking()">🏆 Ranking</button> <button onclick="rules.showModal()">ⓘ Regras</button></nav></header>
 <main>
 <div class="tabs"><button id="local" class="on" onclick="reset()">▣ Computador</button><button id="net" >◎ Online</button></div>
@@ -9,20 +9,25 @@
 <div class="score"><span>Você</span><b id="left">0</b><em>VS</em><b id="right">0</b><span id="enemy">CPU</span></div>
 <div id="step"></div>
 <div aria-live="polite"><h1 id="title"></h1><p id="hint"></p></div>
-<div id="cards"></div>
 <button class="primary" hidden id="again"></button>
+<div id="powers">
+<button id="power" aria-pressed="false">⚡ Desempate</button>
+<span id="rivalPower"></span>
+</div>
+<div id="cards"></div>
 <div id="log"></div>
 </section>
 <section hidden id="hall"><h1>Duelo online</h1><p>Compartilhe o código só com quem você conhece.</p>
-<button class="primary" id="create">Criar sala</button>
+<div id="recovery" hidden><button class="primary" id="resume">Retomar sala</button> <button id="forget">Esquecer</button></div>
+<div id="newRoom"><button class="primary" id="create">Criar sala</button>
 <p>ou entre com um código</p>
 <input id="code" placeholder="XXXXXXXX" maxlength="8" aria-label="Código da sala" autocomplete="off">
-<button class="primary" id="join">Entrar</button>
+<button class="primary" id="join">Entrar</button></div>
 <p id="notice" role="status"></p></section>
 </main>
 <dialog id="rules"><button class="close" onclick="rules.close()">×</button><h2>Como jogar</h2>
 Escolham uma criatura em segredo a cada rodada. Toque na carta para confirmar. As escolhas só aparecem depois que os dois confirmarem. No online, o segundo jogador tem 2 minutos após a primeira escolha.
 <p>💧 Água vence Fogo<br>🔥 Fogo vence Planta<br>🌱 Planta vence Terra<br>🪨 Terra vence Água</p>
-Elementos iguais, Água × Planta e Fogo × Terra empatam. Cada vitória vale 1 ponto. Empate ou derrota vale 0. Após 3 rodadas, quem tiver mais pontos vence. Placar igual dá empate.</dialog>
+Elementos iguais, Água × Planta e Fogo × Terra empatam. Cada vitória vale 1 ponto. Empate ou derrota vale 0. <p>⚡ Desempate opcional • Ative antes de tocar na carta. Toque de novo para cancelar antes da escolha. Cada jogador tem um uso por partida, gasto mesmo se a rodada não empatar. Em empate de elementos, só quem ativou vence. Se ambos ou nenhum ativarem, continua empate.</p>Após 3 rodadas, quem tiver mais pontos vence. Placar igual leva a uma única rodada extra. Você pode usar o poder nela se ainda o tiver. Se a extra empatar, a partida termina empatada.</dialog>
 <dialog id="rank"><button class="close" onclick="rank.close()">×</button><h2>Ranking experimental</h2>Vitórias das suas criaturas por rodada neste navegador, nos dois modos.<div id="list"></div>Os resultados ficam no aparelho e podem ser manipulados.</dialog>
-<script src="config.js"></script><script src="core.js"></script><script src="online.js"></script><script src="app.js"></script></html>
+<script src="config.js"></script><script src="core.js?v=2"></script><script src="online.js?v=2"></script><script src="app.js?v=2"></script></html>

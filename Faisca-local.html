@@ -44,6 +44,23 @@ main{padding:16px 12px}.tabs{margin-bottom:14px}.score{gap:10px;font-size:16px}b
 #cards{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;max-width:420px;margin:auto}
 .card{padding:7px 2px;font-size:21px;border-radius:19px}svg{height:clamp(75px,13vh,116px)}small{font-size:10px}.card span{font-size:12px;margin-top:3px;padding:3px 9px}
 p{font-size:14px;margin:8px auto 16px}h1{font-size:27px}}
+#powers{display:flex;align-items:center;justify-content:center;gap:18px;margin:0 auto 23px}
+#power{color:#ffeb91;border:2px solid #ecc85b;background:#322252;min-height:48px}
+#power[aria-pressed=true]{background:#ffdf59;color:#28154e;box-shadow:0 0 18px #ffdf5952}
+#power:disabled{cursor:default}
+#power.spent{color:#ccbfdf;border-color:#756390;background:#282142}
+#rivalPower{font-size:14px;color:#d6cbf6}
+#step.extra{color:#ffdf59}
+#recovery button{margin:5px}
+#again:not([hidden]){margin:4px auto 20px}
+#hint{margin-bottom:17px}
+@media(max-width:680px){
+ #powers{gap:8px;margin-bottom:15px}
+ #power{font-size:13px;padding:7px;max-width:64%}
+ #rivalPower{max-width:34%;font-size:12px}
+ #hint{margin-bottom:10px}
+ #log{font-size:14px}
+}
 </style>
 <header><strong>ϟ FAÍSCA</strong><nav><button onclick="ranking()">🏆 Ranking</button> <button onclick="rules.showModal()">ⓘ Regras</button></nav></header>
 <main>
@@ -53,31 +70,50 @@ p{font-size:14px;margin:8px auto 16px}h1{font-size:27px}}
 <div class="score"><span>Você</span><b id="left">0</b><em>VS</em><b id="right">0</b><span id="enemy">CPU</span></div>
 <div id="step"></div>
 <div aria-live="polite"><h1 id="title"></h1><p id="hint"></p></div>
-<div id="cards"></div>
 <button class="primary" hidden id="again"></button>
+<div id="powers">
+<button id="power" aria-pressed="false">⚡ Desempate</button>
+<span id="rivalPower"></span>
+</div>
+<div id="cards"></div>
 <div id="log"></div>
 </section>
 <section hidden id="hall"><h1>Duelo online</h1><p>Compartilhe o código só com quem você conhece.</p>
-<button class="primary" id="create">Criar sala</button>
+<div id="recovery" hidden><button class="primary" id="resume">Retomar sala</button> <button id="forget">Esquecer</button></div>
+<div id="newRoom"><button class="primary" id="create">Criar sala</button>
 <p>ou entre com um código</p>
 <input id="code" placeholder="XXXXXXXX" maxlength="8" aria-label="Código da sala" autocomplete="off">
-<button class="primary" id="join">Entrar</button>
+<button class="primary" id="join">Entrar</button></div>
 <p id="notice" role="status"></p></section>
 </main>
 <dialog id="rules"><button class="close" onclick="rules.close()">×</button><h2>Como jogar</h2>
 Escolham uma criatura em segredo a cada rodada. Toque na carta para confirmar. As escolhas só aparecem depois que os dois confirmarem. No online, o segundo jogador tem 2 minutos após a primeira escolha.
 <p>💧 Água vence Fogo<br>🔥 Fogo vence Planta<br>🌱 Planta vence Terra<br>🪨 Terra vence Água</p>
-Elementos iguais, Água × Planta e Fogo × Terra empatam. Cada vitória vale 1 ponto. Empate ou derrota vale 0. Após 3 rodadas, quem tiver mais pontos vence. Placar igual dá empate.</dialog>
+Elementos iguais, Água × Planta e Fogo × Terra empatam. Cada vitória vale 1 ponto. Empate ou derrota vale 0. <p>⚡ Desempate opcional • Ative antes de tocar na carta. Toque de novo para cancelar antes da escolha. Cada jogador tem um uso por partida, gasto mesmo se a rodada não empatar. Em empate de elementos, só quem ativou vence. Se ambos ou nenhum ativarem, continua empate.</p>Após 3 rodadas, quem tiver mais pontos vence. Placar igual leva a uma única rodada extra. Você pode usar o poder nela se ainda o tiver. Se a extra empatar, a partida termina empatada.</dialog>
 <dialog id="rank"><button class="close" onclick="rank.close()">×</button><h2>Ranking experimental</h2>Vitórias das suas criaturas por rodada neste navegador, nos dois modos.<div id="list"></div>Os resultados ficam no aparelho e podem ser manipulados.</dialog>
 <script>window.firebaseConfig={apiKey:"",databaseURL:""}</script><script>const game = {
  names:['Água','Fogo','Planta','Terra'],
- code:s=>/^[A-HJ-NP-Z2-9]{8}$/.test(s),
- result:(a,b)=>[0,1,0,-1][(b-a+4)%4],
- score:rows=>rows.reduce((p,[a,b])=>{
-   const r=game.result(a,b)
-   if(r)p[r===1?0:1]++
-   return p
+ code:s=>typeof s==='string'&&/^[A-HJ-NP-Z2-9]{8}$/.test(s),
+ // Cada linha é [minha carta, carta rival, meu poder, poder rival].
+ result:(a,b,p=false,q=false)=>[0,1,0,-1][(b-a+4)%4] || Number(p)-Number(q),
+ score:rows=>rows.reduce((points,row)=>{
+   const result=game.result(...row)
+   if(result)points[result===1?0:1]++
+   return points
  },[0,0]),
+ spent:(rows,side)=>rows.some(row=>row[2+side]===true),
+ extra(rows){
+  const [a,b]=game.score(rows)
+  return rows.length===3&&a===b
+ },
+ ended:rows=>rows.length>=3&&!game.extra(rows),
+ append(rows,row){
+  if(game.ended(rows)||row.length!==4||![0,1].every(i=>
+   Number.isInteger(row[i])&&row[i]>=0&&row[i]<4&&
+   typeof row[i+2]==='boolean'&&!(row[i+2]&&game.spent(rows,i))
+  ))throw Error('Histórico de partida inválido.')
+  rows.push(row)
+ },
  random:()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
 }
 if(typeof module!=='undefined')module.exports=game
@@ -107,52 +143,70 @@ async function fetchJSON(url,options,signal,denied){
  }
 }
 
-async function connect(config,code,hosting,signal){
+async function connect(config,code,hosting,signal,ticket){
+ if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code)||typeof hosting!=='boolean')throw Error('Código inválido.')
  const {apiKey,databaseURL}=config
  const base=new URL(databaseURL)
  if(base.protocol!=='https:' || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebaseio\.com|firebasedatabase\.app)$/.test(base.hostname)
    || base.pathname!=='/' || base.port || base.search || base.hash || base.username || base.password){
   throw Error('Confira a URL HTTPS do Realtime Database.')
  }
- const {localId,idToken}=await fetchJSON(
+ if(ticket&&(ticket.origin!==base.origin||ticket.code!==code||ticket.hosting!==hosting||
+   ticket.version!==2||!Number.isFinite(ticket.until)||ticket.until<=Date.now())){
+  throw Error('Sessão incompatível ou expirada.')
+ }
+ const {localId,idToken}=ticket||await fetchJSON(
   'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(apiKey),
   {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})},
   signal,'Falha no acesso anônimo. Confira a configuração.')
  if(!localId||!idToken)throw Error('Resposta de autenticação incompleta.')
  const side=hosting?'a':'b',other=hosting?'b':'a'
  function request(path,value,detached=false){
-  const url=base.origin+'/rooms/'+code+'/'+path+'.json?auth='+encodeURIComponent(idToken)
+  const url=base.origin+'/roomsV2/'+code+'/'+path+'.json?auth='+encodeURIComponent(idToken)
   const options=value===undefined?{method:'GET'}:{
    method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)
   }
   return fetchJSON(url,options,
    detached?undefined:signal,'Sala indisponível, cheia ou encerrada. Confira o código ou criem outra sala.')
  }
- if(hosting)await request('players',{a:localId,start:{'.sv':'timestamp'}})
- else await request('players/b',{uid:localId,at:{'.sv':'timestamp'}})
+ const identity={version:2,origin:base.origin,localId,idToken,code,hosting,until:ticket?.until??Date.now()+1800000}
+ const paired=async()=>Number.isFinite(await request('players/b/at'))
+ if(!ticket){
+  try{
+   if(hosting)await request('players',{a:localId,start:{'.sv':'timestamp'}})
+   else await request('players/b',{uid:localId,at:{'.sv':'timestamp'}})
+  }catch(e){
+   // A leitura só é permitida se a criação/entrada realmente ocorreu.
+   if(!(e instanceof UncertainResponse)||signal?.aborted)throw e
+   await paired()
+  }
+ }
+ const receipt=async(i,slot)=>Number.isFinite(await request('moves/'+i+'/'+slot+'/at'))
  return {
-  paired:async()=>Number.isFinite(await request('players/b/at')),
+  identity,paired,
   close:()=>request('players/closed',true,true),
-  // A hora de confirmação e a escolha são inseparáveis.
-  async move(i,pick){
-   const path='moves/'+i+'/'+side
+  async move(i,pick,power=false){
+   if(!Number.isInteger(i)||i<0||i>3||!Number.isInteger(pick)||pick<0||pick>3||typeof power!=='boolean'){
+    throw Error('Jogada inválida.')
+   }
    try{
-    await request(path,{pick,at:{'.sv':'timestamp'}})
+    await request('moves/'+i+'/'+side,{pick,power,at:{'.sv':'timestamp'}})
    }catch(e){
-    // Uma resposta perdida não significa que o PUT falhou.
-    // Nunca reenvie a escolha. Confira o recibo e depois valide o par.
     if(signal?.aborted||!(e instanceof UncertainResponse))throw e
-    if(!Number.isFinite(await request(path+'/at')))throw e
+    if(!await receipt(i,side))throw e
    }
   },
-  ready:async i=>Number.isFinite(await request('moves/'+i+'/'+other+'/at')),
-  opponent:async(i,pick)=>{
+  mine:i=>receipt(i,side),
+  ready:i=>receipt(i,other),
+  async round(i,expected){
    const row=await request('moves/'+i)
-   const rival=row?.[other]?.pick
-   if(row?.[side]?.pick!==pick||!Number.isInteger(rival)||rival<0||rival>3){
+   const a=row?.[side],b=row?.[other]
+   if(![a,b].every(m=>m&&Number.isInteger(m.pick)&&m.pick>=0&&m.pick<4&&
+       typeof m.power==='boolean'&&Number.isFinite(m.at))||
+      (expected&&(a.pick!==expected.pick||a.power!==expected.power))){
     throw Error('Rodada inconsistente. Criem outra sala.')
    }
-   return rival
+   return [a.pick,b.pick,a.power,b.power]
   }
  }
 }
@@ -191,43 +245,88 @@ function ranking(){
  $('list').innerHTML=[0,1,2,3].sort((a,b)=>stats[b]-stats[a]).map(i=>'<div>'+pets[i]+' · '+stats[i]+'</div>').join('')
  $('rank').showModal()
 }
+const config=window.firebaseConfig||{}
+const configured=!!(config.apiKey&&config.databaseURL)
+const storageKey='faisca.v2.'+location.pathname
+let armed=false,saved=null
+try{saved=JSON.parse(sessionStorage.getItem(storageKey))}catch{}
+function save(value){
+ saved=value
+ try{
+  if(value)sessionStorage.setItem(storageKey,JSON.stringify(value))
+  else sessionStorage.removeItem(storageKey)
+ }catch{} // Sem armazenamento, só a aba aberta consegue retomar.
+}
+function resumable(){
+ const id=saved?.identity
+ return configured&&id?.version===2&&game.code(id.code)&&id.until>Date.now()
+}
+function showPower(){
+ const spent=game.spent(rows,0)
+ const btn=$('power')
+ btn.disabled=busy||spent
+ btn.classList.toggle('spent',spent)
+ btn.setAttribute('aria-pressed',String(armed))
+ btn.textContent='⚡ Desempate · '+(spent?'Gasto':armed?(busy?'Ativado':'Ativo ✓'):'Disponível')
+ $('rivalPower').textContent=$('enemy').textContent+' · ⚡ '+(game.spent(rows,1)?'Gasto':'Disponível')
+}
+$('power').onclick=()=>{
+ if(busy||game.spent(rows,0))return
+ armed=!armed
+ showPower()
+ $('hint').textContent=armed?'Poder ativo! Toque na carta para gastar ou no poder para cancelar.':'Toque em uma carta para jogar sem poder.'
+}
 function lock(state,pick){
  busy=state
  Array.from($('cards').children).forEach((el,i)=>{el.disabled=state;el.classList.toggle('chosen',i===pick)})
+ showPower()
 }
 function say(t,h){$('title').textContent=t;$('hint').textContent=h}
+function step(i){
+ $('step').classList.toggle('extra',i===3)
+ $('step').textContent=i===3?'★ Rodada extra · última chance':'Rodada '+(i+1)+' de 3'
+}
 function turn(){
- cpu=Math.floor(Math.random()*4)
- $('step').textContent='Rodada '+(rows.length+1)+' de 3'
- say('Escolha sua criatura','Toque em uma carta para jogar. Cada vitória vale 1 ponto.')
+ armed=false
+ if(!session)cpu={pick:Math.floor(Math.random()*4),power:!game.spent(rows,1)&&Math.random()<1/(4-rows.length)}
+ step(rows.length)
+ say('Escolha sua criatura',game.spent(rows,0)?'Toque em uma carta para jogar.':'Quer usar o desempate? Ative antes de tocar na carta.')
  lock(false)
 }
 function reset(online=false){
- // A saída é voluntária e pode falhar se não houver conexão.
- const abandoned=session && rows.length<3
+ const abandoned=session&&!game.ended(rows)
  controller?.abort()
- if(abandoned)session.close().catch(()=>{})
+ if(abandoned){
+  save(null)
+  session.close().catch(()=>{})
+ }
  controller=new AbortController()
- rows=[];session=null
+ rows=[];session=null;armed=false
  $('net').classList.toggle('on',online)
- $('net').textContent='◎ Online'
+ $('net').textContent=resumable()?'◎ Retomar':'◎ Online'
  $('local').classList.toggle('on',!online)
  $('enemy').textContent=online?'Rival':'CPU'
  $('arena').hidden=online;$('hall').hidden=!online
  $('left').textContent=$('right').textContent='0'
  $('log').innerHTML=$('room').textContent=''
  $('again').hidden=true
- turn()
+ if(online)lock(true)
+ else turn()
 }
-const configured=firebaseConfig.apiKey&&firebaseConfig.databaseURL
 function lobby(msg=''){
  reset(true)
+ const resume=resumable()
+ $('recovery').hidden=!resume
+ $('newRoom').hidden=resume
+ $('resume').disabled=$('forget').disabled=false
  $('create').disabled=$('join').disabled=!configured
- $('notice').textContent=configured?msg:'O online precisa da configuração do Firebase. Você já pode jogar contra o computador.'
+ $('notice').textContent=configured?(msg||(resume?'Sala '+saved.identity.code+' • Retome nesta aba ou esqueça a sessão.':'')):'O online precisa da configuração do Firebase. Você já pode jogar contra o computador.'
 }
 $('net').onclick=()=>lobby()
 $('create').onclick=()=>enter(true)
 $('join').onclick=()=>enter(false)
+$('resume').onclick=()=>enter(saved.identity.hosting,true)
+$('forget').onclick=()=>{save(null);lobby('Sessão esquecida nesta aba. A sala expira automaticamente.')}
 async function waitFor(check,signal){
  const until=Date.now()+120000
  while(!signal.aborted){
@@ -239,57 +338,117 @@ async function waitFor(check,signal){
  throw Error('Tempo de espera esgotado. Criem outra sala.')
 }
 function fail(e,signal){
- if(!signal.aborted)lobby(e instanceof TypeError?'Falha de conexão. Confira a internet e tente outra sala.':e.message)
+ if(signal.aborted)return
+ // Uma perda de conexão não deve fechar a sala do outro jogador.
+ session=null
+ if(!(e instanceof UncertainResponse))save(null)
+ lobby(e instanceof UncertainResponse&&resumable()?'Conexão interrompida. Retome a partida nesta aba.':e.message)
 }
-async function enter(h){
- const code=h?game.random():$('code').value.trim().toUpperCase()
+async function enter(h,resume=false){
+ const code=resume?saved.identity.code:h?game.random():$('code').value.trim().toUpperCase()
  if(!game.code(code))return lobby('Use os 8 caracteres do código.')
  const {signal}=controller
- $('create').disabled=$('join').disabled=true
+ $('create').disabled=$('join').disabled=$('resume').disabled=$('forget').disabled=true
  $('notice').textContent='Conectando…'
  try{
- const api=await connect(firebaseConfig,code,h,signal)
- if(signal.aborted)return
- session=api
- $('net').textContent='Sair da sala'
- $('room').textContent='Sala '+code
- $('hall').hidden=true;$('arena').hidden=false
- lock(true)
- $('step').textContent='Preparando o duelo'
- say(h?'Compartilhe o código':'Entrando na sala…','Aguardando o outro jogador por até 2 minutos…')
- await waitFor(api.paired,signal)
- if(!signal.aborted)turn()
+  const api=await connect(config,code,h,signal,resume?saved.identity:null)
+  if(signal.aborted)return
+  session=api
+  if(!resume)save({identity:api.identity,pending:null,counted:0})
+  $('net').textContent='Sair da sala'
+  $('room').textContent='Sala '+code
+  $('hall').hidden=true;$('arena').hidden=false
+  lock(true)
+  $('step').textContent='Preparando o duelo'
+  say(resume?'Retomando…':h?'Compartilhe o código':'Entrando na sala…','Aguardando o outro jogador por até 2 minutos…')
+  await waitFor(api.paired,signal)
+  if(signal.aborted)return
+  if(resume)await restore(api,signal)
+  else turn()
  }catch(e){fail(e,signal)}
 }
-async function play(a){
- if(busy||rows.length>=3||$('arena').hidden)return
- const {signal}=controller,i=rows.length,api=session
- lock(true,a)
- say(pets[a]+' em ação!',api?'Enviando sua escolha…':'Revelando as escolhas…')
- let b=cpu
- try{
- if(api){
- await api.move(i,a)
- if(signal.aborted)return
- say(pets[a]+' em ação!','Escolha confirmada. Aguardando o rival por até 2 minutos…')
- await waitFor(()=>api.ready(i),signal)
- b=await api.opponent(i,a)
- }else await new Promise(r=>setTimeout(r,450))
- if(signal.aborted)return
- rows.push([a,b])
- const [x,y]=game.score(rows),r=game.result(a,b)
+async function restore(api,signal){
+ // Recalcular tudo pelos pares imutáveis. Nunca restaurar um placar do navegador.
+ while(!signal.aborted&&!game.ended(rows)){
+  const i=rows.length
+  const mine=await api.mine(i)
+  if(signal.aborted)return
+  const pending=saved.pending?.i===i?saved.pending:null
+  if(!mine&&!pending){
+   if(i===0)turn()
+   else summary()
+   return
+  }
+  step(i)
+  armed=!!pending?.power
+  lock(true,pending?.pick)
+  // Só repetir a mesma escolha se ainda não houver recibo.
+  if(!mine)await api.move(i,pending.pick,pending.power)
+  if(signal.aborted)return
+  say('Retomando…','Escolha confirmada. Aguardando o rival…')
+  await waitFor(()=>api.ready(i),signal)
+  const row=await api.round(i,pending)
+  if(signal.aborted)return
+  record(row)
+ }
+ if(!signal.aborted)summary()
+}
+function describe(row){
+ const [a,b,p,q]=row
+ const label=['Derrota','Empate','Vitória'][game.result(...row)+1]
+ return 'Você: '+names[a]+(p?' ⚡':'')+' × '+$('enemy').textContent+': '+names[b]+(q?' ⚡':'')+' · '+label
+}
+function record(row){
+ game.append(rows,row)
+ const i=rows.length-1
+ const [x,y]=game.score(rows)
  $('left').textContent=x;$('right').textContent=y
- if(r===1){stats[a]++;try{localStorage.faisca=JSON.stringify(stats)}catch{}}
- const verdict=['Derrota','Empate','Vitória'][r+1]
- const line='Você: '+names[a]+' × '+(api?'Rival':'CPU')+': '+names[b]+' · '+verdict
- $('log').insertAdjacentHTML('afterbegin','<div>'+(i+1)+'ª · '+line+'</div>')
- const end=i===2
- if(end&&api)$('net').textContent='◎ Online'
- say(end?(x===y?'Partida empatada!':x>y?'Você venceu!':'Você perdeu!'):verdict+' na rodada!',line)
+ if(game.result(...row)===1&&(!session||saved.counted<=i)){
+  stats[row[0]]++
+  try{localStorage.faisca=JSON.stringify(stats)}catch{}
+ }
+ if(session)save({...saved,counted:Math.max(saved.counted,i+1),pending:saved.pending?.i===i?null:saved.pending})
+ const item=document.createElement('div')
+ item.textContent=(i===3?'Extra':(i+1)+'ª')+' · '+describe(row)
+ $('log').prepend(item)
+ armed=false
+ lock(true,row[0])
+}
+function summary(){
+ const row=rows.at(-1),[x,y]=game.score(rows)
+ const end=game.ended(rows),extra=game.extra(rows)
+ const verdict=['Derrota','Empate','Vitória'][game.result(...row)+1]
+ step(rows.length-1)
+ const title=end?(x===y?'Partida empatada!':x>y?'Você venceu!':'Você perdeu!'):extra?'Placar igual! Rodada extra':verdict+' na rodada!'
+ say(title,describe(row)+(row[2]||row[3]?' • ⚡ Poder usado':''))
+ if(end&&session){save(null);$('net').textContent='◎ Online'}
  const btn=$('again')
  btn.hidden=false
- btn.textContent=end?(api?'Voltar às salas':'Jogar de novo'):'Próxima rodada →'
- btn.onclick=()=>{btn.hidden=true;end?(api?lobby():reset()):turn()}
+ btn.textContent=end?(session?'Voltar às salas':'Jogar de novo'):extra?'Jogar rodada extra →':'Próxima rodada →'
+ btn.onclick=()=>{btn.hidden=true;end?(session?lobby():reset()):turn()}
+}
+async function play(a){
+ if(busy||game.ended(rows)||$('arena').hidden)return
+ const {signal}=controller,i=rows.length,api=session,power=armed
+ lock(true,a)
+ say(pets[a]+' em ação!',api?'Enviando sua escolha…':'Revelando as escolhas…')
+ try{
+  let row
+  if(api){
+   const pending={i,pick:a,power}
+   save({...saved,pending})
+   await api.move(i,a,power)
+   if(signal.aborted)return
+   say(pets[a]+' em ação!','Escolha confirmada. Aguardando o rival por até 2 minutos…')
+   await waitFor(()=>api.ready(i),signal)
+   row=await api.round(i,pending)
+  }else{
+   row=[a,cpu.pick,power,cpu.power]
+   await new Promise(r=>setTimeout(r,450))
+  }
+  if(signal.aborted)return
+  record(row)
+  summary()
  }catch(e){fail(e,signal)}
 }
 reset()
