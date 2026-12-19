@@ -32,43 +32,88 @@ function ranking(){
  $('list').innerHTML=[0,1,2,3].sort((a,b)=>stats[b]-stats[a]).map(i=>'<div>'+pets[i]+' · '+stats[i]+'</div>').join('')
  $('rank').showModal()
 }
+const config=window.firebaseConfig||{}
+const configured=!!(config.apiKey&&config.databaseURL)
+const storageKey='faisca.v2.'+location.pathname
+let armed=false,saved=null
+try{saved=JSON.parse(sessionStorage.getItem(storageKey))}catch{}
+function save(value){
+ saved=value
+ try{
+  if(value)sessionStorage.setItem(storageKey,JSON.stringify(value))
+  else sessionStorage.removeItem(storageKey)
+ }catch{} // Sem armazenamento, só a aba aberta consegue retomar.
+}
+function resumable(){
+ const id=saved?.identity
+ return configured&&id?.version===2&&game.code(id.code)&&id.until>Date.now()
+}
+function showPower(){
+ const spent=game.spent(rows,0)
+ const btn=$('power')
+ btn.disabled=busy||spent
+ btn.classList.toggle('spent',spent)
+ btn.setAttribute('aria-pressed',String(armed))
+ btn.textContent='⚡ Desempate · '+(spent?'Gasto':armed?(busy?'Ativado':'Ativo ✓'):'Disponível')
+ $('rivalPower').textContent=$('enemy').textContent+' · ⚡ '+(game.spent(rows,1)?'Gasto':'Disponível')
+}
+$('power').onclick=()=>{
+ if(busy||game.spent(rows,0))return
+ armed=!armed
+ showPower()
+ $('hint').textContent=armed?'Poder ativo! Toque na carta para gastar ou no poder para cancelar.':'Toque em uma carta para jogar sem poder.'
+}
 function lock(state,pick){
  busy=state
  Array.from($('cards').children).forEach((el,i)=>{el.disabled=state;el.classList.toggle('chosen',i===pick)})
+ showPower()
 }
 function say(t,h){$('title').textContent=t;$('hint').textContent=h}
+function step(i){
+ $('step').classList.toggle('extra',i===3)
+ $('step').textContent=i===3?'★ Rodada extra · última chance':'Rodada '+(i+1)+' de 3'
+}
 function turn(){
- cpu=Math.floor(Math.random()*4)
- $('step').textContent='Rodada '+(rows.length+1)+' de 3'
- say('Escolha sua criatura','Toque em uma carta para jogar. Cada vitória vale 1 ponto.')
+ armed=false
+ if(!session)cpu={pick:Math.floor(Math.random()*4),power:!game.spent(rows,1)&&Math.random()<1/(4-rows.length)}
+ step(rows.length)
+ say('Escolha sua criatura',game.spent(rows,0)?'Toque em uma carta para jogar.':'Quer usar o desempate? Ative antes de tocar na carta.')
  lock(false)
 }
 function reset(online=false){
- // A saída é voluntária e pode falhar se não houver conexão.
- const abandoned=session && rows.length<3
+ const abandoned=session&&!game.ended(rows)
  controller?.abort()
- if(abandoned)session.close().catch(()=>{})
+ if(abandoned){
+  save(null)
+  session.close().catch(()=>{})
+ }
  controller=new AbortController()
- rows=[];session=null
+ rows=[];session=null;armed=false
  $('net').classList.toggle('on',online)
- $('net').textContent='◎ Online'
+ $('net').textContent=resumable()?'◎ Retomar':'◎ Online'
  $('local').classList.toggle('on',!online)
  $('enemy').textContent=online?'Rival':'CPU'
  $('arena').hidden=online;$('hall').hidden=!online
  $('left').textContent=$('right').textContent='0'
  $('log').innerHTML=$('room').textContent=''
  $('again').hidden=true
- turn()
+ if(online)lock(true)
+ else turn()
 }
-const configured=firebaseConfig.apiKey&&firebaseConfig.databaseURL
 function lobby(msg=''){
  reset(true)
+ const resume=resumable()
+ $('recovery').hidden=!resume
+ $('newRoom').hidden=resume
+ $('resume').disabled=$('forget').disabled=false
  $('create').disabled=$('join').disabled=!configured
- $('notice').textContent=configured?msg:'O online precisa da configuração do Firebase. Você já pode jogar contra o computador.'
+ $('notice').textContent=configured?(msg||(resume?'Sala '+saved.identity.code+' • Retome nesta aba ou esqueça a sessão.':'')):'O online precisa da configuração do Firebase. Você já pode jogar contra o computador.'
 }
 $('net').onclick=()=>lobby()
 $('create').onclick=()=>enter(true)
 $('join').onclick=()=>enter(false)
+$('resume').onclick=()=>enter(saved.identity.hosting,true)
+$('forget').onclick=()=>{save(null);lobby('Sessão esquecida nesta aba. A sala expira automaticamente.')}
 async function waitFor(check,signal){
  const until=Date.now()+120000
  while(!signal.aborted){
@@ -80,57 +125,117 @@ async function waitFor(check,signal){
  throw Error('Tempo de espera esgotado. Criem outra sala.')
 }
 function fail(e,signal){
- if(!signal.aborted)lobby(e instanceof TypeError?'Falha de conexão. Confira a internet e tente outra sala.':e.message)
+ if(signal.aborted)return
+ // Uma perda de conexão não deve fechar a sala do outro jogador.
+ session=null
+ if(!(e instanceof UncertainResponse))save(null)
+ lobby(e instanceof UncertainResponse&&resumable()?'Conexão interrompida. Retome a partida nesta aba.':e.message)
 }
-async function enter(h){
- const code=h?game.random():$('code').value.trim().toUpperCase()
+async function enter(h,resume=false){
+ const code=resume?saved.identity.code:h?game.random():$('code').value.trim().toUpperCase()
  if(!game.code(code))return lobby('Use os 8 caracteres do código.')
  const {signal}=controller
- $('create').disabled=$('join').disabled=true
+ $('create').disabled=$('join').disabled=$('resume').disabled=$('forget').disabled=true
  $('notice').textContent='Conectando…'
  try{
- const api=await connect(firebaseConfig,code,h,signal)
- if(signal.aborted)return
- session=api
- $('net').textContent='Sair da sala'
- $('room').textContent='Sala '+code
- $('hall').hidden=true;$('arena').hidden=false
- lock(true)
- $('step').textContent='Preparando o duelo'
- say(h?'Compartilhe o código':'Entrando na sala…','Aguardando o outro jogador por até 2 minutos…')
- await waitFor(api.paired,signal)
- if(!signal.aborted)turn()
+  const api=await connect(config,code,h,signal,resume?saved.identity:null)
+  if(signal.aborted)return
+  session=api
+  if(!resume)save({identity:api.identity,pending:null,counted:0})
+  $('net').textContent='Sair da sala'
+  $('room').textContent='Sala '+code
+  $('hall').hidden=true;$('arena').hidden=false
+  lock(true)
+  $('step').textContent='Preparando o duelo'
+  say(resume?'Retomando…':h?'Compartilhe o código':'Entrando na sala…','Aguardando o outro jogador por até 2 minutos…')
+  await waitFor(api.paired,signal)
+  if(signal.aborted)return
+  if(resume)await restore(api,signal)
+  else turn()
  }catch(e){fail(e,signal)}
 }
-async function play(a){
- if(busy||rows.length>=3||$('arena').hidden)return
- const {signal}=controller,i=rows.length,api=session
- lock(true,a)
- say(pets[a]+' em ação!',api?'Enviando sua escolha…':'Revelando as escolhas…')
- let b=cpu
- try{
- if(api){
- await api.move(i,a)
- if(signal.aborted)return
- say(pets[a]+' em ação!','Escolha confirmada. Aguardando o rival por até 2 minutos…')
- await waitFor(()=>api.ready(i),signal)
- b=await api.opponent(i,a)
- }else await new Promise(r=>setTimeout(r,450))
- if(signal.aborted)return
- rows.push([a,b])
- const [x,y]=game.score(rows),r=game.result(a,b)
+async function restore(api,signal){
+ // Recalcular tudo pelos pares imutáveis. Nunca restaurar um placar do navegador.
+ while(!signal.aborted&&!game.ended(rows)){
+  const i=rows.length
+  const mine=await api.mine(i)
+  if(signal.aborted)return
+  const pending=saved.pending?.i===i?saved.pending:null
+  if(!mine&&!pending){
+   if(i===0)turn()
+   else summary()
+   return
+  }
+  step(i)
+  armed=!!pending?.power
+  lock(true,pending?.pick)
+  // Só repetir a mesma escolha se ainda não houver recibo.
+  if(!mine)await api.move(i,pending.pick,pending.power)
+  if(signal.aborted)return
+  say('Retomando…','Escolha confirmada. Aguardando o rival…')
+  await waitFor(()=>api.ready(i),signal)
+  const row=await api.round(i,pending)
+  if(signal.aborted)return
+  record(row)
+ }
+ if(!signal.aborted)summary()
+}
+function describe(row){
+ const [a,b,p,q]=row
+ const label=['Derrota','Empate','Vitória'][game.result(...row)+1]
+ return 'Você: '+names[a]+(p?' ⚡':'')+' × '+$('enemy').textContent+': '+names[b]+(q?' ⚡':'')+' · '+label
+}
+function record(row){
+ game.append(rows,row)
+ const i=rows.length-1
+ const [x,y]=game.score(rows)
  $('left').textContent=x;$('right').textContent=y
- if(r===1){stats[a]++;try{localStorage.faisca=JSON.stringify(stats)}catch{}}
- const verdict=['Derrota','Empate','Vitória'][r+1]
- const line='Você: '+names[a]+' × '+(api?'Rival':'CPU')+': '+names[b]+' · '+verdict
- $('log').insertAdjacentHTML('afterbegin','<div>'+(i+1)+'ª · '+line+'</div>')
- const end=i===2
- if(end&&api)$('net').textContent='◎ Online'
- say(end?(x===y?'Partida empatada!':x>y?'Você venceu!':'Você perdeu!'):verdict+' na rodada!',line)
+ if(game.result(...row)===1&&(!session||saved.counted<=i)){
+  stats[row[0]]++
+  try{localStorage.faisca=JSON.stringify(stats)}catch{}
+ }
+ if(session)save({...saved,counted:Math.max(saved.counted,i+1),pending:saved.pending?.i===i?null:saved.pending})
+ const item=document.createElement('div')
+ item.textContent=(i===3?'Extra':(i+1)+'ª')+' · '+describe(row)
+ $('log').prepend(item)
+ armed=false
+ lock(true,row[0])
+}
+function summary(){
+ const row=rows.at(-1),[x,y]=game.score(rows)
+ const end=game.ended(rows),extra=game.extra(rows)
+ const verdict=['Derrota','Empate','Vitória'][game.result(...row)+1]
+ step(rows.length-1)
+ const title=end?(x===y?'Partida empatada!':x>y?'Você venceu!':'Você perdeu!'):extra?'Placar igual! Rodada extra':verdict+' na rodada!'
+ say(title,describe(row)+(row[2]||row[3]?' • ⚡ Poder usado':''))
+ if(end&&session){save(null);$('net').textContent='◎ Online'}
  const btn=$('again')
  btn.hidden=false
- btn.textContent=end?(api?'Voltar às salas':'Jogar de novo'):'Próxima rodada →'
- btn.onclick=()=>{btn.hidden=true;end?(api?lobby():reset()):turn()}
+ btn.textContent=end?(session?'Voltar às salas':'Jogar de novo'):extra?'Jogar rodada extra →':'Próxima rodada →'
+ btn.onclick=()=>{btn.hidden=true;end?(session?lobby():reset()):turn()}
+}
+async function play(a){
+ if(busy||game.ended(rows)||$('arena').hidden)return
+ const {signal}=controller,i=rows.length,api=session,power=armed
+ lock(true,a)
+ say(pets[a]+' em ação!',api?'Enviando sua escolha…':'Revelando as escolhas…')
+ try{
+  let row
+  if(api){
+   const pending={i,pick:a,power}
+   save({...saved,pending})
+   await api.move(i,a,power)
+   if(signal.aborted)return
+   say(pets[a]+' em ação!','Escolha confirmada. Aguardando o rival por até 2 minutos…')
+   await waitFor(()=>api.ready(i),signal)
+   row=await api.round(i,pending)
+  }else{
+   row=[a,cpu.pick,power,cpu.power]
+   await new Promise(r=>setTimeout(r,450))
+  }
+  if(signal.aborted)return
+  record(row)
+  summary()
  }catch(e){fail(e,signal)}
 }
 reset()

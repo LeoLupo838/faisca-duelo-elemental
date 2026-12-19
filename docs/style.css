@@ -42,3 +42,20 @@ main{padding:16px 12px}.tabs{margin-bottom:14px}.score{gap:10px;font-size:16px}b
 #cards{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;max-width:420px;margin:auto}
 .card{padding:7px 2px;font-size:21px;border-radius:19px}svg{height:clamp(75px,13vh,116px)}small{font-size:10px}.card span{font-size:12px;margin-top:3px;padding:3px 9px}
 p{font-size:14px;margin:8px auto 16px}h1{font-size:27px}}
+#powers{display:flex;align-items:center;justify-content:center;gap:18px;margin:0 auto 23px}
+#power{color:#ffeb91;border:2px solid #ecc85b;background:#322252;min-height:48px}
+#power[aria-pressed=true]{background:#ffdf59;color:#28154e;box-shadow:0 0 18px #ffdf5952}
+#power:disabled{cursor:default}
+#power.spent{color:#ccbfdf;border-color:#756390;background:#282142}
+#rivalPower{font-size:14px;color:#d6cbf6}
+#step.extra{color:#ffdf59}
+#recovery button{margin:5px}
+#again:not([hidden]){margin:4px auto 20px}
+#hint{margin-bottom:17px}
+@media(max-width:680px){
+ #powers{gap:8px;margin-bottom:15px}
+ #power{font-size:13px;padding:7px;max-width:64%}
+ #rivalPower{max-width:34%;font-size:12px}
+ #hint{margin-bottom:10px}
+ #log{font-size:14px}
+}
