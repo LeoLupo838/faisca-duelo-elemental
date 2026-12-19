@@ -1,0 +1,296 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Faísca • Duelo elemental</title>
+<style>*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:#fcf9ff;background:radial-gradient(ellipse at 50% 48%,#46277e,transparent 68%),#130f30;font:600 16px system-ui;text-align:center}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,#ccbcff66 1px,transparent 1.6px) 0 0/113px 137px,radial-gradient(circle,#fff4 1px,transparent 2px) 34px 56px/167px 119px;z-index:-1}
+header,nav,.score,.tabs,#cards{display:flex;align-items:center;justify-content:center;gap:10px}
+header{justify-content:space-between;padding:20px 5%;border-bottom:1px solid #ffffff17;background:#150f31}
+strong,em,h1,b,.card{font-weight:1000;letter-spacing:-.04em}
+strong{font-size:26px;color:#ffe364;font-style:italic}
+button,input{cursor:pointer;color:inherit;font:inherit;background:#302655;border:1px solid #ffffff24;padding:11px 17px;border-radius:14px}
+button:hover{filter:brightness(1.14)}
+main{max-width:980px;margin:auto;padding:32px 18px}
+.tabs{background:#100c27;border-radius:18px;width:max-content;margin:0 auto 30px;padding:5px;gap:0}
+.tabs button{background:none;border-color:transparent;color:#c5badd}
+.tabs .on{background:#7741ec;color:white;border-color:#af8aff}
+.score{gap:22px;font-size:20px}
+.score span{width:95px;color:#77eaff;text-align:right}
+.score span:last-child{text-align:left;color:#ff97c1}
+b{background:#100d29;border:2px solid #574787;border-radius:17px;font-size:38px;width:68px;padding:4px}
+em{color:#ffde54;font-size:26px;transform:rotate(-8deg)}
+#step,#room{font-size:13px;letter-spacing:2px;color:#e0caff;text-transform:uppercase;font-weight:800;margin:18px 0}
+h1{font-size:clamp(30px,4vw,52px);margin:10px 0 0;line-height:1.1;text-shadow:0 4px #190f37}
+p{color:#d6cbf6;margin:12px auto 26px}
+#cards{gap:18px}
+.card{flex:1;min-width:0;background:linear-gradient(155deg,var(--light),var(--base));border:3px solid var(--light);color:#191532;border-radius:24px;padding:14px 6px 18px;box-shadow:0 7px var(--dark),0 14px 22px #100a2866;transition:.18s;font-size:26px}
+.card:enabled:hover{transform:translateY(-7px) rotate(-2deg)}
+.card:disabled:not(.chosen){opacity:.56}
+.card.chosen{outline:4px solid white}
+svg{display:block;width:100%;max-height:190px;filter:drop-shadow(0 5px 0 #24144030)}
+small,.card span{display:block;font-size:14px;font-weight:750;letter-spacing:0}
+small{text-transform:uppercase;letter-spacing:2px;font-size:12px}
+.card span{background:#ffffff60;border-radius:20px;width:max-content;padding:5px 12px;margin:8px auto 0}
+.primary{background:#ffe066;color:#211540;border:0;box-shadow:0 4px #da912c}
+#again,#log{margin-top:28px}
+#log div,#list div{padding:9px;border-bottom:1px solid #ffffff25}
+dialog{max-width:min(420px,92vw);background:#251b49;color:white;border:2px solid #8055cc;border-radius:24px;line-height:1.65;text-align:left;padding:24px}
+dialog::backdrop{background:#090421cc}
+.close{float:right;font-size:24px;padding:0 12px}
+input{width:165px;text-transform:uppercase;letter-spacing:3px}
+#notice{max-width:410px}
+@media(max-width:680px){
+header{padding:12px 3%}strong{font-size:19px}nav{gap:4px}button{font-size:14px;padding:11px 9px}
+main{padding:16px 12px}.tabs{margin-bottom:14px}.score{gap:10px;font-size:16px}b{font-size:26px;width:48px}#step{margin:12px 0}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;max-width:420px;margin:auto}
+.card{padding:7px 2px;font-size:21px;border-radius:19px}svg{height:clamp(75px,13vh,116px)}small{font-size:10px}.card span{font-size:12px;margin-top:3px;padding:3px 9px}
+p{font-size:14px;margin:8px auto 16px}h1{font-size:27px}}
+</style>
+<header><strong>ϟ FAÍSCA</strong><nav><button onclick="ranking()">🏆 Ranking</button> <button onclick="rules.showModal()">ⓘ Regras</button></nav></header>
+<main>
+<div class="tabs"><button id="local" class="on" onclick="reset()">▣ Computador</button><button id="net" >◎ Online</button></div>
+<section id="arena">
+<div id="room" aria-live="polite"></div>
+<div class="score"><span>Você</span><b id="left">0</b><em>VS</em><b id="right">0</b><span id="enemy">CPU</span></div>
+<div id="step"></div>
+<div aria-live="polite"><h1 id="title"></h1><p id="hint"></p></div>
+<div id="cards"></div>
+<button class="primary" hidden id="again"></button>
+<div id="log"></div>
+</section>
+<section hidden id="hall"><h1>Duelo online</h1><p>Compartilhe o código só com quem você conhece.</p>
+<button class="primary" id="create">Criar sala</button>
+<p>ou entre com um código</p>
+<input id="code" placeholder="XXXXXXXX" maxlength="8" aria-label="Código da sala" autocomplete="off">
+<button class="primary" id="join">Entrar</button>
+<p id="notice" role="status"></p></section>
+</main>
+<dialog id="rules"><button class="close" onclick="rules.close()">×</button><h2>Como jogar</h2>
+Escolham uma criatura em segredo a cada rodada. Toque na carta para confirmar. As escolhas só aparecem depois que os dois confirmarem. No online, o segundo jogador tem 2 minutos após a primeira escolha.
+<p>💧 Água vence Fogo<br>🔥 Fogo vence Planta<br>🌱 Planta vence Terra<br>🪨 Terra vence Água</p>
+Elementos iguais, Água × Planta e Fogo × Terra empatam. Cada vitória vale 1 ponto. Empate ou derrota vale 0. Após 3 rodadas, quem tiver mais pontos vence. Placar igual dá empate.</dialog>
+<dialog id="rank"><button class="close" onclick="rank.close()">×</button><h2>Ranking experimental</h2>Vitórias das suas criaturas por rodada neste navegador, nos dois modos.<div id="list"></div>Os resultados ficam no aparelho e podem ser manipulados.</dialog>
+<script>window.firebaseConfig={apiKey:"",databaseURL:""}</script><script>const game = {
+ names:['Água','Fogo','Planta','Terra'],
+ code:s=>/^[A-HJ-NP-Z2-9]{8}$/.test(s),
+ result:(a,b)=>[0,1,0,-1][(b-a+4)%4],
+ score:rows=>rows.reduce((p,[a,b])=>{
+   const r=game.result(a,b)
+   if(r)p[r===1?0:1]++
+   return p
+ },[0,0]),
+ random:()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
+}
+if(typeof module!=='undefined')module.exports=game
+</script><script>// REST sem SDK. Cada chamada tem prazo, inclusive para ler o corpo.
+class UncertainResponse extends Error {}
+async function fetchJSON(url,options,signal,denied){
+ const timer=new AbortController()
+ const cancel=()=>timer.abort()
+ if(signal?.aborted)throw signal.reason
+ signal?.addEventListener('abort',cancel,{once:true})
+ const timeout=setTimeout(cancel,12000)
+ try{
+  const res=await fetch(url,{...options,cache:'no-store',signal:timer.signal})
+  if(!res.ok){
+   if([400,401,403].includes(res.status))throw Error(denied)
+   throw new UncertainResponse('Serviço indisponível. Tente novamente.')
+  }
+  return await res.json()
+ }catch(e){
+  if(timer.signal.aborted||e instanceof TypeError||e instanceof SyntaxError){
+   throw new UncertainResponse('Conexão interrompida. Tente outra sala.')
+  }
+  throw e
+ }finally{
+  clearTimeout(timeout)
+  signal?.removeEventListener('abort',cancel)
+ }
+}
+
+async function connect(config,code,hosting,signal){
+ const {apiKey,databaseURL}=config
+ const base=new URL(databaseURL)
+ if(base.protocol!=='https:' || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebaseio\.com|firebasedatabase\.app)$/.test(base.hostname)
+   || base.pathname!=='/' || base.port || base.search || base.hash || base.username || base.password){
+  throw Error('Confira a URL HTTPS do Realtime Database.')
+ }
+ const {localId,idToken}=await fetchJSON(
+  'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(apiKey),
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})},
+  signal,'Falha no acesso anônimo. Confira a configuração.')
+ if(!localId||!idToken)throw Error('Resposta de autenticação incompleta.')
+ const side=hosting?'a':'b',other=hosting?'b':'a'
+ function request(path,value,detached=false){
+  const url=base.origin+'/rooms/'+code+'/'+path+'.json?auth='+encodeURIComponent(idToken)
+  const options=value===undefined?{method:'GET'}:{
+   method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)
+  }
+  return fetchJSON(url,options,
+   detached?undefined:signal,'Sala indisponível, cheia ou encerrada. Confira o código ou criem outra sala.')
+ }
+ if(hosting)await request('players',{a:localId,start:{'.sv':'timestamp'}})
+ else await request('players/b',{uid:localId,at:{'.sv':'timestamp'}})
+ return {
+  paired:async()=>Number.isFinite(await request('players/b/at')),
+  close:()=>request('players/closed',true,true),
+  // A hora de confirmação e a escolha são inseparáveis.
+  async move(i,pick){
+   const path='moves/'+i+'/'+side
+   try{
+    await request(path,{pick,at:{'.sv':'timestamp'}})
+   }catch(e){
+    // Uma resposta perdida não significa que o PUT falhou.
+    // Nunca reenvie a escolha. Confira o recibo e depois valide o par.
+    if(signal?.aborted||!(e instanceof UncertainResponse))throw e
+    if(!Number.isFinite(await request(path+'/at')))throw e
+   }
+  },
+  ready:async i=>Number.isFinite(await request('moves/'+i+'/'+other+'/at')),
+  opponent:async(i,pick)=>{
+   const row=await request('moves/'+i)
+   const rival=row?.[other]?.pick
+   if(row?.[side]?.pick!==pick||!Number.isInteger(rival)||rival<0||rival>3){
+    throw Error('Rodada inconsistente. Criem outra sala.')
+   }
+   return rival
+  }
+ }
+}
+if(typeof module!=='undefined')module.exports=connect
+</script><script>const $=id=>document.getElementById(id)
+const pets=['Pingo','Fagulha','Brotim','Cascalho']
+const colors=['aefaff 45c1ff 2273cb 218cea','ffdc91 ff805d cd4146 ff4c2e','e5ff95 80e690 26966d 31bd68','ffe2a7 dfa575 a66047 a8654b']
+const shapes=[
+'M94 28 Q88 12 106 5 Q106 28 135 46 Q180 85 146 127 Q116 151 62 134 Q23 119 39 78 Q47 57 73 45 L58 22 Q81 22 94 28Z',
+'M48 127 Q19 101 50 45 L60 70 Q91 43 77 6 Q121 19 125 61 L147 36 Q179 100 143 128 Q100 153 48 127Z',
+'M95 54 Q34 60 37 13 Q85 8 95 54 Q105 1 159 14 Q152 58 105 55 Q157 48 158 100 Q157 142 100 140 Q42 142 42 100 Q43 53 95 54Z',
+'M38 119 L27 79 L52 70 L63 38 L100 23 L135 33 L150 70 L172 81 L162 118 L138 136 L63 136Z']
+function art(i,c){
+return `<svg viewBox="0 0 200 160" aria-hidden="true">
+<ellipse cx="100" cy="143" rx="67" ry="9" fill="#241638" opacity=".15"/>
+<path fill="white" d="M20 33l4 10 10 4-10 4-4 10-4-10-10-4 10-4M175 49l3 7 7 3-7 3-3 7-3-7-7-3 7-3M165 16l2 6 6 2-6 2-2 6-2-6-6-2 6-2"/>
+<g stroke="#231935" stroke-width="5" stroke-linejoin="round" fill="#${c}">
+<ellipse cx="67" cy="133" rx="18" ry="11"/><ellipse cx="132" cy="133" rx="18" ry="11"/>
+<path d="${shapes[i]}"/>
+<path fill="white" opacity=".45" stroke="none" d="${['M56 79Q60 55 86 51Q69 75 56 79','M76 69Q99 49 98 30Q118 58 99 69','M48 21L83 42L60 37M144 20L109 45L137 37','M52 71L69 43L102 29L128 38L82 55L68 77'][i]}"/>
+<ellipse cx="100" cy="102" rx="48" ry="33" fill="#fff6d9" stroke="none"/>
+<g fill="#241936" stroke="none"><ellipse cx="77" cy="94" rx="8" ry="12"/><ellipse cx="123" cy="94" rx="8" ry="12"/></g>
+<path stroke="none" fill="white" d="M72 89h6v6h-6M118 89h6v6h-6"/>
+<path d="M90 106 Q100 120 110 106" fill="none" stroke-linecap="round" stroke-width="4"/>
+<path d="M63 109h9M128 109h9" stroke="#ff978e" stroke-linecap="round"/>
+</g></svg>`
+}
+const names=game.names
+$('cards').innerHTML=pets.map((name,i)=>{
+ const [l,b,d,c]=colors[i].split(' ')
+ return `<button class="card" onclick="play(${i})" style="--light:#${l};--base:#${b};--dark:#${d}"><small>${names[i]}</small>${art(i,c)}${name}<span>Vence ${names[(i+1)%4]}</span></button>`
+}).join('')
+let rows,session,controller,busy,cpu,stats=[0,0,0,0]
+try{const s=JSON.parse(localStorage.faisca);if(Array.isArray(s)&&s.length===4&&s.every(Number.isSafeInteger))stats=s}catch{}
+function ranking(){
+ $('list').innerHTML=[0,1,2,3].sort((a,b)=>stats[b]-stats[a]).map(i=>'<div>'+pets[i]+' · '+stats[i]+'</div>').join('')
+ $('rank').showModal()
+}
+function lock(state,pick){
+ busy=state
+ Array.from($('cards').children).forEach((el,i)=>{el.disabled=state;el.classList.toggle('chosen',i===pick)})
+}
+function say(t,h){$('title').textContent=t;$('hint').textContent=h}
+function turn(){
+ cpu=Math.floor(Math.random()*4)
+ $('step').textContent='Rodada '+(rows.length+1)+' de 3'
+ say('Escolha sua criatura','Toque em uma carta para jogar. Cada vitória vale 1 ponto.')
+ lock(false)
+}
+function reset(online=false){
+ // A saída é voluntária e pode falhar se não houver conexão.
+ const abandoned=session && rows.length<3
+ controller?.abort()
+ if(abandoned)session.close().catch(()=>{})
+ controller=new AbortController()
+ rows=[];session=null
+ $('net').classList.toggle('on',online)
+ $('net').textContent='◎ Online'
+ $('local').classList.toggle('on',!online)
+ $('enemy').textContent=online?'Rival':'CPU'
+ $('arena').hidden=online;$('hall').hidden=!online
+ $('left').textContent=$('right').textContent='0'
+ $('log').innerHTML=$('room').textContent=''
+ $('again').hidden=true
+ turn()
+}
+const configured=firebaseConfig.apiKey&&firebaseConfig.databaseURL
+function lobby(msg=''){
+ reset(true)
+ $('create').disabled=$('join').disabled=!configured
+ $('notice').textContent=configured?msg:'O online precisa da configuração do Firebase. Você já pode jogar contra o computador.'
+}
+$('net').onclick=()=>lobby()
+$('create').onclick=()=>enter(true)
+$('join').onclick=()=>enter(false)
+async function waitFor(check,signal){
+ const until=Date.now()+120000
+ while(!signal.aborted){
+  if(await check())return
+  const remaining=until-Date.now()
+  if(remaining<=0)break
+  await new Promise(r=>setTimeout(r,Math.min(1300,remaining)))
+ }
+ throw Error('Tempo de espera esgotado. Criem outra sala.')
+}
+function fail(e,signal){
+ if(!signal.aborted)lobby(e instanceof TypeError?'Falha de conexão. Confira a internet e tente outra sala.':e.message)
+}
+async function enter(h){
+ const code=h?game.random():$('code').value.trim().toUpperCase()
+ if(!game.code(code))return lobby('Use os 8 caracteres do código.')
+ const {signal}=controller
+ $('create').disabled=$('join').disabled=true
+ $('notice').textContent='Conectando…'
+ try{
+ const api=await connect(firebaseConfig,code,h,signal)
+ if(signal.aborted)return
+ session=api
+ $('net').textContent='Sair da sala'
+ $('room').textContent='Sala '+code
+ $('hall').hidden=true;$('arena').hidden=false
+ lock(true)
+ $('step').textContent='Preparando o duelo'
+ say(h?'Compartilhe o código':'Entrando na sala…','Aguardando o outro jogador por até 2 minutos…')
+ await waitFor(api.paired,signal)
+ if(!signal.aborted)turn()
+ }catch(e){fail(e,signal)}
+}
+async function play(a){
+ if(busy||rows.length>=3||$('arena').hidden)return
+ const {signal}=controller,i=rows.length,api=session
+ lock(true,a)
+ say(pets[a]+' em ação!',api?'Enviando sua escolha…':'Revelando as escolhas…')
+ let b=cpu
+ try{
+ if(api){
+ await api.move(i,a)
+ if(signal.aborted)return
+ say(pets[a]+' em ação!','Escolha confirmada. Aguardando o rival por até 2 minutos…')
+ await waitFor(()=>api.ready(i),signal)
+ b=await api.opponent(i,a)
+ }else await new Promise(r=>setTimeout(r,450))
+ if(signal.aborted)return
+ rows.push([a,b])
+ const [x,y]=game.score(rows),r=game.result(a,b)
+ $('left').textContent=x;$('right').textContent=y
+ if(r===1){stats[a]++;try{localStorage.faisca=JSON.stringify(stats)}catch{}}
+ const verdict=['Derrota','Empate','Vitória'][r+1]
+ const line='Você: '+names[a]+' × '+(api?'Rival':'CPU')+': '+names[b]+' · '+verdict
+ $('log').insertAdjacentHTML('afterbegin','<div>'+(i+1)+'ª · '+line+'</div>')
+ const end=i===2
+ if(end&&api)$('net').textContent='◎ Online'
+ say(end?(x===y?'Partida empatada!':x>y?'Você venceu!':'Você perdeu!'):verdict+' na rodada!',line)
+ const btn=$('again')
+ btn.hidden=false
+ btn.textContent=end?(api?'Voltar às salas':'Jogar de novo'):'Próxima rodada →'
+ btn.onclick=()=>{btn.hidden=true;end?(api?lobby():reset()):turn()}
+ }catch(e){fail(e,signal)}
+}
+reset()
+</script></html>
