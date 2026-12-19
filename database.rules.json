@@ -5,7 +5,7 @@
     "rooms": {
       "$code": {
         "players": {
-          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && !data.exists() && $code.length === 8 && $code.matches(/^[A-HJ-NP-Z2-9]+$/) && newData.child('a').val() === auth.uid && newData.child('start').val() === now && !newData.child('b').exists() && !newData.child('closed').exists()",
+          ".write": false,
           ".validate": "newData.getPriority() === null",
           "a": {
             ".validate": "newData.isString() && newData.getPriority() === null"
@@ -125,6 +125,190 @@
               },
               "$other": {
                 ".validate": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "roomsV2": {
+      "$code": {
+        "players": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && !data.exists() && $code.length === 8 && $code.matches(/^[A-HJ-NP-Z2-9]+$/) && newData.child('a').val() === auth.uid && newData.child('start').val() === now && !newData.child('b').exists() && !newData.child('closed').exists()",
+          ".validate": "newData.getPriority() === null",
+          "a": {
+            ".validate": "newData.isString() && newData.getPriority() === null"
+          },
+          "start": {
+            ".validate": "newData.isNumber() && newData.getPriority() === null"
+          },
+          "b": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && !data.exists() && !root.child('roomsV2').child($code).child('players').child('closed').exists() && root.child('roomsV2').child($code).child('players').child('a').exists() && !(root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid) && newData.child('uid').val() === auth.uid && newData.child('at').val() === now && root.child('roomsV2').child($code).child('players').child('start').val() + 120000 > now",
+            ".validate": "newData.getPriority() === null",
+            "uid": {
+              ".validate": "newData.getPriority() === null"
+            },
+            "at": {
+              ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+              ".validate": "newData.getPriority() === null"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "closed": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !data.exists() && newData.val() === true && newData.getPriority() === null"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "moves": {
+          "0": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && data.hasChildren(['a','b'])",
+            "a": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid && root.child('roomsV2').child($code).child('players').child('b').exists() && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists() && !data.exists() && (!data.parent().child('b').exists() || data.parent().child('b').child('at').val() + 120000 > now) && newData.hasChildren(['pick','power','at'])",
+              ".validate": "newData.getPriority() === null",
+              "at": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+                ".validate": "newData.val() === now && newData.getPriority() === null"
+              },
+              "pick": {
+                ".validate": "newData.getPriority() === null && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "power": {
+                ".validate": "newData.getPriority() === null && (newData.val() === false || newData.val() === true)"
+              }
+            },
+            "b": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid && root.child('roomsV2').child($code).child('players').child('b').exists() && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists() && !data.exists() && (!data.parent().child('a').exists() || data.parent().child('a').child('at').val() + 120000 > now) && newData.hasChildren(['pick','power','at'])",
+              ".validate": "newData.getPriority() === null",
+              "at": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+                ".validate": "newData.val() === now && newData.getPriority() === null"
+              },
+              "pick": {
+                ".validate": "newData.getPriority() === null && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "power": {
+                ".validate": "newData.getPriority() === null && (newData.val() === false || newData.val() === true)"
+              }
+            }
+          },
+          "1": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && data.hasChildren(['a','b'])",
+            "a": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid && root.child('roomsV2').child($code).child('players').child('b').exists() && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists() && !data.exists() && root.child('roomsV2').child($code).child('moves/0').hasChildren(['a','b']) && (!data.parent().child('b').exists() || data.parent().child('b').child('at').val() + 120000 > now) && newData.hasChildren(['pick','power','at']) && (newData.child('power').val() === false || (data.parent().parent().child('0/a/power').val() === false))",
+              ".validate": "newData.getPriority() === null",
+              "at": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+                ".validate": "newData.val() === now && newData.getPriority() === null"
+              },
+              "pick": {
+                ".validate": "newData.getPriority() === null && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "power": {
+                ".validate": "newData.getPriority() === null && (newData.val() === false || newData.val() === true)"
+              }
+            },
+            "b": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid && root.child('roomsV2').child($code).child('players').child('b').exists() && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists() && !data.exists() && root.child('roomsV2').child($code).child('moves/0').hasChildren(['a','b']) && (!data.parent().child('a').exists() || data.parent().child('a').child('at').val() + 120000 > now) && newData.hasChildren(['pick','power','at']) && (newData.child('power').val() === false || (data.parent().parent().child('0/b/power').val() === false))",
+              ".validate": "newData.getPriority() === null",
+              "at": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+                ".validate": "newData.val() === now && newData.getPriority() === null"
+              },
+              "pick": {
+                ".validate": "newData.getPriority() === null && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "power": {
+                ".validate": "newData.getPriority() === null && (newData.val() === false || newData.val() === true)"
+              }
+            }
+          },
+          "2": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && data.hasChildren(['a','b'])",
+            "a": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid && root.child('roomsV2').child($code).child('players').child('b').exists() && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists() && !data.exists() && root.child('roomsV2').child($code).child('moves/1').hasChildren(['a','b']) && (!data.parent().child('b').exists() || data.parent().child('b').child('at').val() + 120000 > now) && newData.hasChildren(['pick','power','at']) && (newData.child('power').val() === false || (data.parent().parent().child('0/a/power').val() === false && data.parent().parent().child('1/a/power').val() === false))",
+              ".validate": "newData.getPriority() === null",
+              "at": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+                ".validate": "newData.val() === now && newData.getPriority() === null"
+              },
+              "pick": {
+                ".validate": "newData.getPriority() === null && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "power": {
+                ".validate": "newData.getPriority() === null && (newData.val() === false || newData.val() === true)"
+              }
+            },
+            "b": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid && root.child('roomsV2').child($code).child('players').child('b').exists() && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists() && !data.exists() && root.child('roomsV2').child($code).child('moves/1').hasChildren(['a','b']) && (!data.parent().child('a').exists() || data.parent().child('a').child('at').val() + 120000 > now) && newData.hasChildren(['pick','power','at']) && (newData.child('power').val() === false || (data.parent().parent().child('0/b/power').val() === false && data.parent().parent().child('1/b/power').val() === false))",
+              ".validate": "newData.getPriority() === null",
+              "at": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+                ".validate": "newData.val() === now && newData.getPriority() === null"
+              },
+              "pick": {
+                ".validate": "newData.getPriority() === null && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "power": {
+                ".validate": "newData.getPriority() === null && (newData.val() === false || newData.val() === true)"
+              }
+            }
+          },
+          "3": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && data.hasChildren(['a','b'])",
+            "a": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid && root.child('roomsV2').child($code).child('players').child('b').exists() && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists() && !data.exists() && root.child('roomsV2').child($code).child('moves/2').hasChildren(['a','b']) && (!data.parent().child('b').exists() || data.parent().child('b').child('at').val() + 120000 > now) && newData.hasChildren(['pick','power','at']) && (newData.child('power').val() === false || (data.parent().parent().child('0/a/power').val() === false && data.parent().parent().child('1/a/power').val() === false && data.parent().parent().child('2/a/power').val() === false)) && ((((data.parent().parent().child('0/b/pick').val() - data.parent().parent().child('0/a/pick').val()) === 1 || (data.parent().parent().child('0/b/pick').val() - data.parent().parent().child('0/a/pick').val()) === -3) ? 1 : (((data.parent().parent().child('0/b/pick').val() - data.parent().parent().child('0/a/pick').val()) === -1 || (data.parent().parent().child('0/b/pick').val() - data.parent().parent().child('0/a/pick').val()) === 3) ? -1 : ((data.parent().parent().child('0/a/power').val() === data.parent().parent().child('0/b/power').val()) ? 0 : (data.parent().parent().child('0/a/power').val() === true ? 1 : -1)))) + (((data.parent().parent().child('1/b/pick').val() - data.parent().parent().child('1/a/pick').val()) === 1 || (data.parent().parent().child('1/b/pick').val() - data.parent().parent().child('1/a/pick').val()) === -3) ? 1 : (((data.parent().parent().child('1/b/pick').val() - data.parent().parent().child('1/a/pick').val()) === -1 || (data.parent().parent().child('1/b/pick').val() - data.parent().parent().child('1/a/pick').val()) === 3) ? -1 : ((data.parent().parent().child('1/a/power').val() === data.parent().parent().child('1/b/power').val()) ? 0 : (data.parent().parent().child('1/a/power').val() === true ? 1 : -1)))) + (((data.parent().parent().child('2/b/pick').val() - data.parent().parent().child('2/a/pick').val()) === 1 || (data.parent().parent().child('2/b/pick').val() - data.parent().parent().child('2/a/pick').val()) === -3) ? 1 : (((data.parent().parent().child('2/b/pick').val() - data.parent().parent().child('2/a/pick').val()) === -1 || (data.parent().parent().child('2/b/pick').val() - data.parent().parent().child('2/a/pick').val()) === 3) ? -1 : ((data.parent().parent().child('2/a/power').val() === data.parent().parent().child('2/b/power').val()) ? 0 : (data.parent().parent().child('2/a/power').val() === true ? 1 : -1)))) === 0)",
+              ".validate": "newData.getPriority() === null",
+              "at": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+                ".validate": "newData.val() === now && newData.getPriority() === null"
+              },
+              "pick": {
+                ".validate": "newData.getPriority() === null && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "power": {
+                ".validate": "newData.getPriority() === null && (newData.val() === false || newData.val() === true)"
+              }
+            },
+            "b": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid && root.child('roomsV2').child($code).child('players').child('b').exists() && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists() && !data.exists() && root.child('roomsV2').child($code).child('moves/2').hasChildren(['a','b']) && (!data.parent().child('a').exists() || data.parent().child('a').child('at').val() + 120000 > now) && newData.hasChildren(['pick','power','at']) && (newData.child('power').val() === false || (data.parent().parent().child('0/b/power').val() === false && data.parent().parent().child('1/b/power').val() === false && data.parent().parent().child('2/b/power').val() === false)) && ((((data.parent().parent().child('0/b/pick').val() - data.parent().parent().child('0/a/pick').val()) === 1 || (data.parent().parent().child('0/b/pick').val() - data.parent().parent().child('0/a/pick').val()) === -3) ? 1 : (((data.parent().parent().child('0/b/pick').val() - data.parent().parent().child('0/a/pick').val()) === -1 || (data.parent().parent().child('0/b/pick').val() - data.parent().parent().child('0/a/pick').val()) === 3) ? -1 : ((data.parent().parent().child('0/a/power').val() === data.parent().parent().child('0/b/power').val()) ? 0 : (data.parent().parent().child('0/a/power').val() === true ? 1 : -1)))) + (((data.parent().parent().child('1/b/pick').val() - data.parent().parent().child('1/a/pick').val()) === 1 || (data.parent().parent().child('1/b/pick').val() - data.parent().parent().child('1/a/pick').val()) === -3) ? 1 : (((data.parent().parent().child('1/b/pick').val() - data.parent().parent().child('1/a/pick').val()) === -1 || (data.parent().parent().child('1/b/pick').val() - data.parent().parent().child('1/a/pick').val()) === 3) ? -1 : ((data.parent().parent().child('1/a/power').val() === data.parent().parent().child('1/b/power').val()) ? 0 : (data.parent().parent().child('1/a/power').val() === true ? 1 : -1)))) + (((data.parent().parent().child('2/b/pick').val() - data.parent().parent().child('2/a/pick').val()) === 1 || (data.parent().parent().child('2/b/pick').val() - data.parent().parent().child('2/a/pick').val()) === -3) ? 1 : (((data.parent().parent().child('2/b/pick').val() - data.parent().parent().child('2/a/pick').val()) === -1 || (data.parent().parent().child('2/b/pick').val() - data.parent().parent().child('2/a/pick').val()) === 3) ? -1 : ((data.parent().parent().child('2/a/power').val() === data.parent().parent().child('2/b/power').val()) ? 0 : (data.parent().parent().child('2/a/power').val() === true ? 1 : -1)))) === 0)",
+              ".validate": "newData.getPriority() === null",
+              "at": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && (root.child('roomsV2').child($code).child('players').child('a').val() === auth.uid || root.child('roomsV2').child($code).child('players').child('b').child('uid').val() === auth.uid) && root.child('roomsV2').child($code).child('players').child('start').val() + 1800000 > now && !root.child('roomsV2').child($code).child('players').child('closed').exists()",
+                ".validate": "newData.val() === now && newData.getPriority() === null"
+              },
+              "pick": {
+                ".validate": "newData.getPriority() === null && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "power": {
+                ".validate": "newData.getPriority() === null && (newData.val() === false || newData.val() === true)"
               }
             }
           }
